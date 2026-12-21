@@ -7,7 +7,9 @@ from google.transit import gtfs_realtime_pb2
 
 URL = "https://dts-backend.transportstack.in/api/dataset/otd/get-file"
 PARAMS = {"agency": "delhi-buses", "category": "realtime_gtfs", "filename": "VehiclePositions.pb"}
-HEADERS = {"x-api-key": os.environ["DTC_API_KEY"]}
+KEY = os.environ["DTC_API_KEY"].strip()
+print("Key length:", len(KEY))
+HEADERS = {"x-api-key": KEY}
 MINUTES = int(os.environ.get("COLLECT_MINUTES", "5"))
 EVERY_SECONDS = 30
 
