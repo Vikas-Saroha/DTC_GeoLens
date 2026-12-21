@@ -1,0 +1,68 @@
+import os
+import time
+import requests
+import psycopg2
+from psycopg2.extras import execute_values
+from google.transit import gtfs_realtime_pb2
+
+URL = "https://dts-backend.transportstack.in/api/dataset/otd/get-file"
+PARAMS = {"agency": "delhi-buses", "category": "realtime_gtfs", "filename": "VehiclePositions.pb"}
+HEADERS = {"x-api-key": os.environ["DTC_API_KEY"]}
+MINUTES = int(os.environ.get("COLLECT_MINUTES", "5"))
+EVERY_SECONDS = 30
+
+
+def fetch_rows():
+    r = requests.get(URL, params=PARAMS, headers=HEADERS, timeout=30)
+    r.raise_for_status()
+    feed = gtfs_realtime_pb2.FeedMessage()
+    feed.ParseFromString(r.content)
+    feed_ts = feed.header.timestamp
+    rows = []
+    for e in feed.entity:
+        if e.HasField("vehicle"):
+            v = e.vehicle
+            rows.append((
+                feed_ts,
+                v.vehicle.id,
+                v.trip.route_id,
+                v.position.latitude,
+                v.position.longitude,
+                v.timestamp,
+            ))
+    return rows
+
+
+def main():
+    conn = psycopg2.connect(os.environ["SUPABASE_DB_URL"])
+    conn.autocommit = True
+    cur = conn.cursor()
+    end = time.time() + MINUTES * 60
+    inserted_total = 0
+
+    while time.time() < end:
+        try:
+            rows = fetch_rows()
+            if rows:
+                execute_values(
+                    cur,
+                    "INSERT INTO raw_snapshots "
+                    "(feed_ts, vehicle_id, route_id, lat, lon, vehicle_ts) VALUES %s "
+                    "ON CONFLICT (feed_ts, vehicle_id) DO NOTHING",
+                    rows,
+                )
+                inserted_total += len(rows)
+                print(f"Fetched {len(rows)} vehicles")
+            else:
+                print("Empty feed")
+        except Exception as ex:
+            print("Error:", ex)
+        time.sleep(EVERY_SECONDS)
+
+    cur.close()
+    conn.close()
+    print(f"Done. Rows sent to database: {inserted_total}")
+
+
+if __name__ == "__main__":
+    main()
