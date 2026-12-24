@@ -5,13 +5,13 @@ import psycopg2
 from psycopg2.extras import execute_values
 from google.transit import gtfs_realtime_pb2
 
-URL = "https://dts-backend.transportstack.in/api/dataset/otd/get-file"
+URL = "https://transportstack.in"
 PARAMS = {"agency": "delhi-buses", "category": "realtime_gtfs", "filename": "VehiclePositions.pb"}
 KEY = os.environ["DTC_API_KEY"].strip()
 print("Key length:", len(KEY))
 HEADERS = {"x-api-key": KEY}
 MINUTES = int(os.environ.get("COLLECT_MINUTES", "5"))
-EVERY_SECONDS = 30
+EVERY_SECONDS = 60
 
 
 def fetch_rows():
@@ -28,8 +28,8 @@ def fetch_rows():
                 feed_ts,
                 v.vehicle.id,
                 v.trip.route_id,
-                v.position.latitude,
-                v.position.longitude,
+                round(v.position.latitude, 5),
+                round(v.position.longitude, 5),
                 v.timestamp,
             ))
     return rows
