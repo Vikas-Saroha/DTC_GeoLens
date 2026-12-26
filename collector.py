@@ -5,7 +5,8 @@ import psycopg2
 from psycopg2.extras import execute_values
 from google.transit import gtfs_realtime_pb2
 
-URL = "https://transportstack.in"
+URL = "https://dts-backend.transportstack.in/api/dataset/otd/get-file"
+
 PARAMS = {"agency": "delhi-buses", "category": "realtime_gtfs", "filename": "VehiclePositions.pb"}
 KEY = os.environ["DTC_API_KEY"].strip()
 print("Key length:", len(KEY))
