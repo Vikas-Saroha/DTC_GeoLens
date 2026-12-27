@@ -1,4 +1,5 @@
 import os
+import sys
 import time
 import requests
 import psycopg2
@@ -6,13 +7,12 @@ from psycopg2.extras import execute_values
 from google.transit import gtfs_realtime_pb2
 
 URL = "https://dts-backend.transportstack.in/api/dataset/otd/get-file"
-
 PARAMS = {"agency": "delhi-buses", "category": "realtime_gtfs", "filename": "VehiclePositions.pb"}
 KEY = os.environ["DTC_API_KEY"].strip()
-print("Key length:", len(KEY))
 HEADERS = {"x-api-key": KEY}
 MINUTES = int(os.environ.get("COLLECT_MINUTES", "5"))
 EVERY_SECONDS = 60
+MAX_CONSECUTIVE_ERRORS = 10
 
 
 def fetch_rows():
@@ -42,10 +42,12 @@ def main():
     cur = conn.cursor()
     end = time.time() + MINUTES * 60
     inserted_total = 0
+    consecutive_errors = 0
 
     while time.time() < end:
         try:
             rows = fetch_rows()
+            consecutive_errors = 0
             if rows:
                 execute_values(
                     cur,
@@ -55,16 +57,21 @@ def main():
                     rows,
                 )
                 inserted_total += len(rows)
-                print(f"Fetched {len(rows)} vehicles")
+                print(f"Fetched {len(rows)} vehicles", flush=True)
             else:
-                print("Empty feed")
+                print("Empty feed", flush=True)
         except Exception as ex:
-            print("Error:", ex)
+            consecutive_errors += 1
+            print(f"Error ({consecutive_errors}/{MAX_CONSECUTIVE_ERRORS}): {ex}", flush=True)
+            if consecutive_errors >= MAX_CONSECUTIVE_ERRORS:
+                cur.close()
+                conn.close()
+                sys.exit(f"CRITICAL: Aborting after {MAX_CONSECUTIVE_ERRORS} consecutive failures.")
         time.sleep(EVERY_SECONDS)
 
     cur.close()
     conn.close()
-    print(f"Done. Rows sent to database: {inserted_total}")
+    print(f"Done. Rows sent to database: {inserted_total}", flush=True)
 
 
 if __name__ == "__main__":
