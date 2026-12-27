@@ -1,0 +1,2 @@
+incident_id,start_time_ist,end_time_ist,severity,category,root_cause,resolution,impact_summary
+INC-001,2026-12-25 02:00:00+05:30,2026-12-26 19:43:00+05:30,HIGH,UPSTREAM_DNS_CHANGE,Delhi Transport Stack removed DNS A-record for bare domain transportstack.in and migrated exclusively to dts-backend.transportstack.in,Updated collector endpoint to dts-backend.transportstack.in/api/dataset/otd/get-file and added failure alerting,Complete ingestion gap (~18 hours); excluded from hourly volume denominators and daily totals
