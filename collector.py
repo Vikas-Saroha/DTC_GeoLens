@@ -16,15 +16,31 @@ MAX_CONSECUTIVE_ERRORS = 10
 
 
 def fetch_rows():
-    r = requests.get(URL, params=PARAMS, headers=HEADERS, timeout=30)
+
+    r = requests.get(
+        URL,
+        params=PARAMS,
+        headers=HEADERS,
+        timeout=30
+    )
+
     r.raise_for_status()
+
+    received_at = time.time()
+
     feed = gtfs_realtime_pb2.FeedMessage()
     feed.ParseFromString(r.content)
+
     feed_ts = feed.header.timestamp
+
     rows = []
+
     for e in feed.entity:
+
         if e.HasField("vehicle"):
+
             v = e.vehicle
+
             rows.append((
                 feed_ts,
                 v.vehicle.id,
@@ -32,8 +48,10 @@ def fetch_rows():
                 round(v.position.latitude, 5),
                 round(v.position.longitude, 5),
                 v.timestamp,
+                received_at,
             ))
-    return rows
+
+    return rows, feed_ts, received_at
 
 
 def main():
@@ -46,13 +64,31 @@ def main():
 
     while time.time() < end:
         try:
-            rows = fetch_rows()
+            rows, feed_ts, received_at = fetch_rows()
             consecutive_errors = 0
+            cur.execute(
+    """
+    INSERT INTO feed_fetch_log (
+        feed_ts,
+        received_at,
+        vehicle_count,
+        arrival_latency_seconds
+    )
+    VALUES (%s, %s, %s, %s)
+    """,
+    (
+        feed_ts,
+        received_at,
+        len(rows),
+        received_at - feed_ts
+    )
+)
             if rows:
                 execute_values(
                     cur,
                     "INSERT INTO raw_snapshots "
-                    "(feed_ts, vehicle_id, route_id, lat, lon, vehicle_ts) VALUES %s "
+                    "(feed_ts, vehicle_id, route_id, lat, lon, vehicle_ts, received_at) "
+                    "VALUES %s "
                     "ON CONFLICT (feed_ts, vehicle_id) DO NOTHING",
                     rows,
                 )
@@ -60,7 +96,10 @@ def main():
                 print(f"Fetched {len(rows)} vehicles", flush=True)
             else:
                 print("Empty feed", flush=True)
+
+            conn.commit()
         except Exception as ex:
+            conn.rollback()
             consecutive_errors += 1
             print(f"Error ({consecutive_errors}/{MAX_CONSECUTIVE_ERRORS}): {ex}", flush=True)
             if consecutive_errors >= MAX_CONSECUTIVE_ERRORS:
