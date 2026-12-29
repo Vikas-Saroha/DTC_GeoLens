@@ -24,7 +24,14 @@ HOURS_SQL = """
     ORDER BY h
 """
 EXPORT_SQL = """
-    SELECT feed_ts, vehicle_id, route_id, lat, lon, vehicle_ts
+    SELECT
+        feed_ts,
+        vehicle_id,
+        route_id,
+        lat,
+        lon,
+        vehicle_ts,
+        received_at
     FROM raw_snapshots
     WHERE feed_ts >= %s AND feed_ts < %s
     ORDER BY feed_ts, vehicle_id
