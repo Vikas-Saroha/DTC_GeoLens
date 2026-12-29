@@ -16,7 +16,15 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.join(BASE, "data", "raw")
 IST = ZoneInfo("Asia/Kolkata")
 SAFETY = timedelta(minutes=15)
-COLS = ["feed_ts", "vehicle_id", "route_id", "lat", "lon", "vehicle_ts"]
+COLS = [
+    "feed_ts",
+    "vehicle_id",
+    "route_id",
+    "lat",
+    "lon",
+    "vehicle_ts",
+    "received_at"
+]
 
 HOURS_SQL = """
     SELECT DISTINCT date_trunc('hour', to_timestamp(feed_ts) AT TIME ZONE 'Asia/Kolkata') AS h
